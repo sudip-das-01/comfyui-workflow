@@ -1,0 +1,46 @@
+# Generated job trees (default JOBS_ROOT is <repo>/jobs)
+jobs/
+
+# Workspace scratch (default WORKSPACE_ROOT is <repo>/runtime)
+runtime/not_used/
+
+# Legacy paths (older defaults kept ignored for local checkouts)
+runtime/jobs/
+runtime/cli_bundles/
+vendor/
+
+# Accidental ComfyUI clone inside repo (default checkout is ../ComfyUI outside this tree)
+ComfyUI/
+
+# Example workflow bundles (built locally; contain large model checkpoints)
+**/bundle.workflow.zip
+*.safetensors
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+.venv/
+venv/
+*.egg-info/
+.eggs/
+dist/
+build/
+*.egg
+
+# Testing / type check
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Local env / IDE
+.env
+.env.*
+!.env.example
+.DS_Store
+.idea/

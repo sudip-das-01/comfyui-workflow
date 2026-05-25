@@ -1,0 +1,4 @@
+prompt,negative,base_image,mask
+"Add an animated ostrich in the centre of the image","ugly, blurry, low quality",img_01.jpg,mask.png
+"Add an animated ostrich in the centre of the image","blurry, noise, jpeg artifacts",img_02.jpg,mask.png
+"Add an animated ostrich in the centre of the image","distorted, amateur, watermark",img_03.jpg,mask.png

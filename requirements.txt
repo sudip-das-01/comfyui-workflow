@@ -1,0 +1,10 @@
+python-dotenv>=1.0.1
+pytest>=8.0.0
+Pillow>=10.0.0
+websocket-client>=1.6.0
+requests>=2.28.0
+# ComfyUI uses SQLAlchemy 2.x APIs (e.g. mapped_column); pin when sharing the runner env.
+SQLAlchemy>=2.0.0
+# ComfyUI audio (VAEDecodeAudio, nodes_audio) requires torchaudio on the same release line as torch.
+# Mismatched versions (e.g. torch 2.6 + torchaudio 2.11) fail at import: OSError _aoti_torch_abi_version.
+torchaudio>=2.6.0,<2.7.0

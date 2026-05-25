@@ -1,0 +1,23 @@
+services:
+  runner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        COMFYUI_REF: ${COMFYUI_REF:-master}
+    image: comfyui-workflow-runner:gpu
+    working_dir: /app
+    gpus: all
+    environment:
+      COMFYUI_REPO: /opt/ComfyUI
+      JOBS_ROOT: /app/jobs
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-20480}
+      NVIDIA_VISIBLE_DEVICES: ${NVIDIA_VISIBLE_DEVICES:-all}
+      NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-compute,utility}
+    volumes:
+      - ./examples:/app/examples:ro
+      - ./jobs:/app/jobs
+      - ./runtime:/app/runtime
+    shm_size: ${COMFYUI_SHM_SIZE:-2gb}
+    stdin_open: true
+    tty: true

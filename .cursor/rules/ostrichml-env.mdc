@@ -1,0 +1,12 @@
+---
+description: Python and tooling must use the ostrichml conda environment
+alwaysApply: true
+---
+
+For this repository, use the **conda** environment named **`ostrichml`** for every Python-related action: `python`, `pip`, `pytest`, installing `requirements.txt`, running `main.py`, and invoking ComfyUI from this project.
+
+Do not use the system Python, `python3` without the env, or a project-local `.venv` unless the user explicitly overrides this rule.
+
+Typical activation: `conda activate ostrichml`.
+
+ComfyUI is resolved from **`COMFYUI_REPO`**, else **`../ComfyUI`**, else **`./ComfyUI`** in the repo (first tree with `main.py`). Bootstrap clones to **`../ComfyUI`**. Set **`COMFYUI_REPO`** for any other layout. Do not add runtime `git clone` from application code.
