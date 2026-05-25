@@ -1,11 +1,10 @@
+# Runtime only: uses a locally built image. Does not pull from Docker Hub or build on "run".
+# Build first: bash comfyui_runner/scripts/docker_build.sh
+
 services:
   runner:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      args:
-        COMFYUI_REF: ${COMFYUI_REF:-master}
     image: comfyui-workflow-runner:gpu
+    pull_policy: never
     working_dir: /app
     gpus: all
     environment:
@@ -16,6 +15,7 @@ services:
       NVIDIA_DRIVER_CAPABILITIES: ${NVIDIA_DRIVER_CAPABILITIES:-compute,utility}
     volumes:
       - ./examples:/app/examples:ro
+      - ./workflow:/app/workflow:ro
       - ./jobs:/app/jobs
       - ./runtime:/app/runtime
     shm_size: ${COMFYUI_SHM_SIZE:-2gb}

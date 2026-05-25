@@ -1,22 +1,44 @@
-# Generated job trees (default JOBS_ROOT is <repo>/jobs)
+# --- Generated job outputs (default JOBS_ROOT: <repo>/jobs) ---
 jobs/
 
-# Workspace scratch (default WORKSPACE_ROOT is <repo>/runtime)
-runtime/not_used/
+# --- Workspace scratch (logs, temp runs) ---
+runtime/
 
-# Legacy paths (older defaults kept ignored for local checkouts)
-runtime/jobs/
-runtime/cli_bundles/
-vendor/
+# --- Docker (local client + ephemeral build context) ---
+.docker/
+docker/build-context/*
+!docker/build-context/.gitkeep
 
-# Accidental ComfyUI clone inside repo (default checkout is ../ComfyUI outside this tree)
-ComfyUI/
-
-# Example workflow bundles (built locally; contain large model checkpoints)
+# --- Local workflow inputs (mounted at run time; bundles are large) ---
+workflow/*
+!workflow/.gitkeep
 **/bundle.workflow.zip
 *.safetensors
+*.ckpt
+*.pt
+*.pth
 
-# Python
+# --- ComfyUI clone inside repo (default checkout is ../ComfyUI) ---
+ComfyUI/
+vendor/
+
+# --- IDE / editor ---
+.cursor/
+.cursor-server/
+.idea/
+.vscode/
+
+# --- OS / VM / shell ---
+.DS_Store
+**/.DS_Store
+.sudo_as_admin_successful
+snap/
+
+# --- Personal tool config (repo root is often $HOME on dev VMs) ---
+.gitconfig
+.config/
+
+# --- Python ---
 __pycache__/
 *.py[cod]
 *$py.class
@@ -30,7 +52,7 @@ dist/
 build/
 *.egg
 
-# Testing / type check
+# --- Testing / type check ---
 .pytest_cache/
 .coverage
 coverage.xml
@@ -38,9 +60,11 @@ htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# Local env / IDE
+# --- Local env ---
 .env
 .env.*
 !.env.example
-.DS_Store
-.idea/
+
+# --- Local notes / exports (not part of the runner) ---
+workflow_input_output_summary.xlsx
+*.log

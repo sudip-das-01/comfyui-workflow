@@ -2,6 +2,41 @@
 
 Python package **`comfyui_runner/`**. Run jobs with **`main.py`** (prompt CSV + workflow bundle). ComfyUI is resolved automatically: **`../ComfyUI`** (next to the repo folder) or **`./ComfyUI`** inside this repo—whichever contains `main.py` first. Not under `vendor/`. Use conda **`ostrichml`**. `bash comfyui_runner/scripts/bootstrap_comfyui.sh` clones to **`../ComfyUI`**. Override: `export COMFYUI_REPO=/path/to/ComfyUI`.
 
+**Quick Docker run commands**
+
+Use **`docker compose`** (plugin) or **`docker-compose`** (standalone). The helper scripts pick whichever is installed.
+
+**Single command** — build the local image and run (from repo root; no Docker Hub; no `.cursor/` in build context):
+
+```bash
+cd "/path/to/comfyui-workflow-repo"
+
+bash comfyui_runner/scripts/docker_build_and_run.sh \
+  /app/examples/workflow_01_text2img/prompts.csv \
+  /app/examples/workflow_01_text2img/workflow.json \
+  /app/examples/workflow_01_text2img/bundle.workflow.zip
+
+bash comfyui_runner/scripts/docker_build_and_run.sh \
+  /app/examples/workflow_02_text2audio/prompts.csv \
+  /app/examples/workflow_02_text2audio/workflow.json \
+  /app/examples/workflow_02_text2audio/bundle.workflow.zip
+
+bash comfyui_runner/scripts/docker_build_and_run.sh \
+  /app/examples/workflow_03_imagestyling/prompts.csv \
+  /app/examples/workflow_03_imagestyling/workflow.json \
+  /app/examples/workflow_03_imagestyling/bundle.workflow.zip
+```
+
+Or build once, then run many times:
+
+```bash
+bash comfyui_runner/scripts/docker_build.sh
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_bundle.sh \
+  /app/examples/workflow_01_text2img/prompts.csv \
+  /app/examples/workflow_01_text2img/workflow.json \
+  /app/examples/workflow_01_text2img/bundle.workflow.zip
+```
+
 | # | Folder | CSV | Output |
 |---|--------|-----|--------|
 | 01 | `examples/workflow_01_text2img/` | `prompts.csv` | PNG |
@@ -39,45 +74,103 @@ python comfyui_runner/scripts/build_local_workflow_bundles.py --source-models-di
 
 The Docker setup is GPU-first and expects the NVIDIA Container Toolkit on the host. The image contains this runner, a ComfyUI checkout at **`/opt/ComfyUI`**, and a conda env named **`ostrichml`**. Large workflow bundles and generated jobs are **not** baked into the image; `docker-compose.yml` mounts them from the host.
 
+Run from the **repo root** (where `docker-compose.yml` lives), not from `examples/`:
+
 ```bash
-mkdir -p jobs runtime
-docker compose build runner
+cd "/path/to/comfyui-workflow-repo"
+mkdir -p workflow jobs runtime
+bash comfyui_runner/scripts/docker_build.sh
+```
+
+**How Docker is wired**
+
+| File | Purpose |
+|------|---------|
+| `docker-compose.yml` | **Run only** — `pull_policy: never` (no Docker Hub pull, no build on `run`) |
+| `docker-compose.build.yml` | **Build only** — context is `docker/build-context/` (runner files only) |
+| `docker_build.sh` | Prepares context, then builds the local image |
+| `docker_build_and_run.sh` | **Build + run** in one command |
+| `docker_compose_run.sh` | Runs a workflow; errors if the image was not built first |
+
+The image is **never** pulled from Docker Hub. The build context **never** includes `.cursor/` or other home IDE paths — only `main.py`, `requirements.txt`, and `comfyui_runner/` copied into `docker/build-context/`.
+
+`CondaToSNonInteractiveError` during build is handled in the Dockerfile (`conda tos accept` for Anaconda default channels).
+
+**GPU runtime error** (`nvidia-container-cli: ... libnvidia-ml.so.1`): the image built successfully, but Docker cannot pass the GPU into containers. On this VM that usually means **Docker was installed via snap**. Replace it with apt Docker:
+
+```bash
+sudo snap remove docker
+sudo apt-get update
+sudo apt-get install -y docker.io nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"   # then log out and back in
+docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+```
+
+Then rerun your workflow command. Preflight check: `bash comfyui_runner/scripts/check_docker_gpu.sh`
+
+Run your own workflow by putting the files under **`./workflow`** on the host and passing their container paths to the Docker helper. The default compose file mounts **`./workflow`** as **`/app/workflow`**:
+
+```text
+workflow/
+  bundle.workflow.zip
+  prompts.csv
+  workflow.json
+```
+
+Path mapping:
+
+```text
+./workflow/prompts.csv          -> /app/workflow/prompts.csv
+./workflow/workflow.json        -> /app/workflow/workflow.json
+./workflow/bundle.workflow.zip  -> /app/workflow/bundle.workflow.zip
+```
+
+Then pass the three files separately:
+
+```bash
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_bundle.sh \
+  /app/workflow/prompts.csv \
+  /app/workflow/workflow.json \
+  /app/workflow/bundle.workflow.zip
+```
+
+If your files use different names:
+
+```bash
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_bundle.sh \
+  /app/workflow/my-prompts.csv \
+  /app/workflow/my-workflow.json \
+  /app/workflow/my-bundle.zip
 ```
 
 Run the bundled examples:
 
 ```bash
-docker compose run --rm runner comfyui_runner/scripts/docker_run_workflow.sh 1
-docker compose run --rm runner comfyui_runner/scripts/docker_run_workflow.sh 2
-docker compose run --rm runner comfyui_runner/scripts/docker_run_workflow.sh 3
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_workflow.sh 1
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_workflow.sh 2
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_workflow.sh 3
 ```
 
 The helper accepts the same extra flags as `main.py`, for example:
 
 ```bash
-docker compose run --rm runner comfyui_runner/scripts/docker_run_workflow.sh 1 -v
-```
-
-Equivalent explicit command:
-
-```bash
-docker compose run --rm runner python main.py \
-  --input-csv examples/workflow_01_text2img/prompts.csv \
-  --workflow-json examples/workflow_01_text2img/workflow.json \
-  --workflow-zip examples/workflow_01_text2img/bundle.workflow.zip
+bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_run_workflow.sh 1 -v
 ```
 
 Mounted paths:
 
 - `./examples:/app/examples:ro` supplies `workflow.json`, `prompts.csv`, `bundle.workflow.zip`, and workflow 03 `assets/`.
+- `./workflow:/app/workflow:ro` supplies your own `workflow.json`, `prompts.csv`, and `bundle.workflow.zip`.
 - `./jobs:/app/jobs` receives job outputs and extracted per-job model files.
 - `./runtime:/app/runtime` is scratch space for any runtime use.
 
 Validation:
 
 ```bash
-docker compose config
-docker compose run --rm runner python -c "import torch; print(torch.cuda.is_available())"
+docker-compose config
+bash comfyui_runner/scripts/docker_compose_run.sh python -c "import torch; print(torch.cuda.is_available())"
 ```
 
 Workflow **03** still reads `base_image` / `mask` files from `examples/workflow_03_imagestyling/assets/`. Keep the whole `examples/` tree mounted. Each run extracts checkpoints from the mounted zip into `jobs/<job_id>/work/models/`, so keep enough free disk for the zip plus extracted checkpoint files.

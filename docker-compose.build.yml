@@ -1,0 +1,11 @@
+# Build only. Context is docker/build-context/ (runner files only — no .cursor/ or home IDE paths).
+# Run: bash comfyui_runner/scripts/docker_build.sh
+
+services:
+  runner:
+    build:
+      context: docker/build-context
+      dockerfile: ../../Dockerfile
+      args:
+        COMFYUI_REF: ${COMFYUI_REF:-master}
+    image: comfyui-workflow-runner:gpu

@@ -8,13 +8,12 @@ ARG COMFYUI_REF=master
 ARG PYTORCH_INDEX_URL=https://download.pytorch.org/whl/cu124
 
 ENV CONDA_DIR=/opt/conda \
-    CONDA_DEFAULT_ENV=ostrichml \
     COMFYUI_REPO=/opt/ComfyUI \
     JOBS_ROOT=/app/jobs \
     MAX_UPLOAD_MB=20480 \
     NVIDIA_VISIBLE_DEVICES=all \
     NVIDIA_DRIVER_CAPABILITIES=compute,utility \
-    PATH=/opt/conda/envs/ostrichml/bin:/opt/conda/bin:$PATH \
+    PATH=/opt/conda/bin:$PATH \
     PIP_NO_CACHE_DIR=1 \
     PYTHONUNBUFFERED=1
 
@@ -40,8 +39,13 @@ RUN arch="$(uname -m)" \
     && curl -fsSL "https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-${miniconda_arch}.sh" -o /tmp/miniconda.sh \
     && bash /tmp/miniconda.sh -b -p "${CONDA_DIR}" \
     && rm /tmp/miniconda.sh \
-    && conda create -y -n ostrichml "python=${PYTHON_VERSION}" pip \
-    && conda clean -afy
+    && "${CONDA_DIR}/bin/conda" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/main \
+    && "${CONDA_DIR}/bin/conda" tos accept --override-channels --channel https://repo.anaconda.com/pkgs/r \
+    && CONDA_DEFAULT_ENV= CONDA_SHLVL=0 "${CONDA_DIR}/bin/conda" create -y -n ostrichml "python=${PYTHON_VERSION}" pip \
+    && CONDA_DEFAULT_ENV= CONDA_SHLVL=0 "${CONDA_DIR}/bin/conda" clean -afy
+
+ENV CONDA_DEFAULT_ENV=ostrichml \
+    PATH=/opt/conda/envs/ostrichml/bin:/opt/conda/bin:$PATH
 
 RUN git clone --depth 1 https://github.com/comfyanonymous/ComfyUI.git "${COMFYUI_REPO}" \
     && if [[ "${COMFYUI_REF}" != "master" ]]; then \
@@ -66,7 +70,12 @@ RUN python -m pip install --upgrade pip setuptools wheel \
 COPY . /app
 
 RUN mkdir -p /app/jobs /app/runtime \
-    && chmod +x /app/comfyui_runner/scripts/docker_run_workflow.sh
+    && chmod +x /app/comfyui_runner/scripts/docker_run_workflow.sh \
+    && chmod +x /app/comfyui_runner/scripts/docker_run_bundle.sh \
+    && chmod +x /app/comfyui_runner/scripts/prepare_docker_build_context.sh \
+    && chmod +x /app/comfyui_runner/scripts/docker_build.sh \
+    && chmod +x /app/comfyui_runner/scripts/docker_compose_run.sh \
+    && chmod +x /app/comfyui_runner/scripts/docker_build_and_run.sh
 
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["python", "main.py", "--help"]
