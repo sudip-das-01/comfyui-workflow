@@ -39,27 +39,32 @@ def _is_skipped_bundle_readme(filename: str) -> bool:
     return False
 
 
-def create_job_paths(jobs_root: Path, job_id: str | None = None) -> JobPaths:
+def create_job_paths(
+    jobs_root: Path,
+    job_id: str | None = None,
+    *,
+    workflow_json_name: str = "workflow.json",
+    workflow_zip_name: str = "bundle.zip",
+) -> JobPaths:
     resolved_job_id = job_id or str(uuid.uuid4())
     root = jobs_root / resolved_job_id
-    work = root / "work"
-    submitted = work / "submitted"
+    workflow_dir = root / "workflow"
     return JobPaths(
         root=root,
         input_dir=root / "input",
         output_dir=root / "output",
-        work_dir=work,
+        workflow_dir=workflow_dir,
         meta_file=root / "meta.json",
-        workflow_uploaded=submitted / "workflow.json",
-        zip_uploaded=submitted / "bundle.zip",
-        patched_workflow=work / "patched_workflow.json",
+        workflow_uploaded=workflow_dir / workflow_json_name,
+        zip_uploaded=workflow_dir / workflow_zip_name,
+        patched_workflow=workflow_dir / "patched_workflow.json",
     )
 
 
 def init_job_dirs(paths: JobPaths) -> None:
     paths.input_dir.mkdir(parents=True, exist_ok=False)
     paths.output_dir.mkdir(parents=True, exist_ok=False)
-    paths.work_dir.mkdir(parents=True, exist_ok=False)
+    paths.workflow_dir.mkdir(parents=True, exist_ok=False)
 
 
 def _place_bundle_zip_in_job(src: Path, dest: Path) -> None:
@@ -122,22 +127,28 @@ def ingest_uploads(
     if not isinstance(workflow, dict):
         raise ValueError("workflow.json must be a JSON object")
 
-    secure_unzip(job_paths.zip_uploaded, job_paths.work_dir)
+    secure_unzip(job_paths.zip_uploaded, job_paths.workflow_dir)
     return workflow
 
 
-def copy_work_files_to_input(work_dir: Path, input_dir: Path) -> None:
+def copy_work_files_to_input(
+    workflow_dir: Path,
+    input_dir: Path,
+    *,
+    skip_names: frozenset[str] | None = None,
+) -> None:
     """Copy bundle-provided input assets into job input/ without pulling in models/.
 
     If the bundle has ``work/input/``, files are copied **preserving paths** under that tree
     (e.g. ``input/3d/mesh.glb`` → ``job/input/3d/mesh.glb``). Root-level bundle files (not under
     ``input/``) are still copied flat into ``input/`` when there is no ``input/`` directory — except
-    ``models/``, which is never copied.
+    ``models/`` and names in ``skip_names`` (uploaded JSON/ZIP/CSV), which are never copied.
     """
     input_dir.mkdir(parents=True, exist_ok=True)
-    if not work_dir.is_dir():
+    if not workflow_dir.is_dir():
         return
-    bundle_input_dir = work_dir / "input"
+    skip = skip_names or frozenset()
+    bundle_input_dir = workflow_dir / "input"
     if bundle_input_dir.is_dir():
         for p in bundle_input_dir.rglob("*"):
             if p.is_file():
@@ -149,10 +160,12 @@ def copy_work_files_to_input(work_dir: Path, input_dir: Path) -> None:
                 shutil.copy2(p, dest)
         return
 
-    for p in work_dir.iterdir():
+    for p in workflow_dir.iterdir():
         if p.name == "models":
             continue
         if p.is_file():
+            if p.name in skip:
+                continue
             if _is_skipped_bundle_readme(p.name):
                 continue
             dest = input_dir / p.name
@@ -183,11 +196,11 @@ def cleanup_empty_dirs_under(root: Path) -> None:
                 pass
 
 
-def resolve_job_models_dir(work_dir: Path) -> Path:
-    models_dir = (work_dir / "models").resolve()
+def resolve_job_models_dir(workflow_dir: Path) -> Path:
+    models_dir = (workflow_dir / "models").resolve()
     if not models_dir.is_dir():
         raise FileNotFoundError(
-            "Workflow bundle must contain a models/ directory under the extracted job work area: "
+            "Workflow bundle must contain a models/ directory under the extracted job workflow area: "
             f"{models_dir}"
         )
     return models_dir

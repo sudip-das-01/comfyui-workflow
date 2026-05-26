@@ -239,7 +239,7 @@ def run_job(
                 row_out[ERROR_COLUMN] = "no output files after Comfy run"
                 failures += 1
                 comfy_failures += 1
-                _emit(f"row {row_idx + 1}: no output files (check work/comfy_subprocess_row_*.log)")
+                _emit(f"row {row_idx + 1}: no output files (check workflow/comfy_subprocess_row_*.log)")
         else:
             row_out[ERROR_COLUMN] = "missing job output directory"
             failures += 1

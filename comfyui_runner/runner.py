@@ -108,7 +108,11 @@ class JobRunner:
         then execute the graph once per CSV row with ``img_{row+1:02d}`` (or ``audio_…`` for MP3
         workflows) output names. Writes results under ``output/`` (flat).
         """
-        job_paths = create_job_paths(self.settings.jobs_root)
+        job_paths = create_job_paths(
+            self.settings.jobs_root,
+            workflow_json_name=workflow_json_path.name,
+            workflow_zip_name=workflow_zip_path.name,
+        )
         init_job_dirs(job_paths)
         job_id = job_paths.root.name
         status = JobStatus(job_id=job_id, status="running")
@@ -120,7 +124,7 @@ class JobRunner:
 
         zip_for_ingest = workflow_zip_path.resolve()
         if input_files:
-            override_dir = job_paths.work_dir / "cli_inputs"
+            override_dir = job_paths.workflow_dir / "cli_inputs"
             log.info("Job %s: building bundle override zip under %s", job_id, override_dir)
             zip_for_ingest = build_cli_override_zip(
                 zip_for_ingest,
@@ -136,11 +140,19 @@ class JobRunner:
                 job_paths=job_paths,
                 max_upload_mb=self.settings.max_upload_mb,
             )
-            copy_work_files_to_input(job_paths.work_dir, job_paths.input_dir)
-            # Source workflow JSON + bundle zip: work/submitted/ only (not duplicated into input/).
+            skip_names = frozenset(
+                {job_paths.workflow_uploaded.name, job_paths.zip_uploaded.name}
+            )
+            copy_work_files_to_input(
+                job_paths.workflow_dir,
+                job_paths.input_dir,
+                skip_names=skip_names,
+            )
             if prompts_csv_path is not None:
-                shutil.copy2(prompts_csv_path.resolve(), job_paths.input_dir / "input.csv")
-            job_models_dir = resolve_job_models_dir(job_paths.work_dir)
+                prompts_resolved = prompts_csv_path.resolve()
+                shutil.copy2(prompts_resolved, job_paths.input_dir / "input.csv")
+                shutil.copy2(prompts_resolved, job_paths.workflow_dir / prompts_resolved.name)
+            job_models_dir = resolve_job_models_dir(job_paths.workflow_dir)
             log.info("Job %s: validating bundled models under %s", job_id, job_models_dir)
             validate_ui_workflow_model_assets(template_wf, job_models_dir)
             row_overrides = row_input_overrides or {}
@@ -161,7 +173,7 @@ class JobRunner:
                     stem,
                     len(positive),
                 )
-                row_log = job_paths.work_dir / f"comfy_subprocess_row_{csv_row_idx + 1:04d}.log"
+                row_log = job_paths.workflow_dir / f"comfy_subprocess_row_{csv_row_idx + 1:04d}.log"
                 overrides = row_overrides.get(csv_row_idx)
                 _apply_row_file_overrides(job_paths.input_dir, overrides)
                 wf = inject_prompts_for_batch(

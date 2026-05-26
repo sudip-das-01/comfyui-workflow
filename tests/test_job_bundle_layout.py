@@ -1,12 +1,22 @@
 from __future__ import annotations
 
+import json
+import shutil
+import zipfile
 from pathlib import Path
 
 import pytest
 
 from comfyui_runner.bundle_packaging import copy_required_models_for_workflow
 from comfyui_runner.config import load_settings
-from comfyui_runner.jobs import cleanup_empty_dirs_under, copy_work_files_to_input, resolve_job_models_dir
+from comfyui_runner.jobs import (
+    cleanup_empty_dirs_under,
+    copy_work_files_to_input,
+    create_job_paths,
+    ingest_uploads,
+    init_job_dirs,
+    resolve_job_models_dir,
+)
 from comfyui_runner.paths import WORKFLOW_01_TEXT2IMG, example_workflow_json
 
 
@@ -123,3 +133,60 @@ def test_copy_required_models_for_workflow_stages_checkpoint(tmp_path: Path) -> 
     expected = bundle_root / "models" / "checkpoints" / "v1-5-pruned-emaonly-fp16.safetensors"
     assert expected in copied
     assert expected.is_file()
+
+
+def test_copy_work_files_to_input_skips_uploaded_names(tmp_path: Path) -> None:
+    workflow_dir = tmp_path / "workflow"
+    input_dir = tmp_path / "input"
+    workflow_dir.mkdir()
+    (workflow_dir / "workflow.json").write_text("{}", encoding="utf-8")
+    (workflow_dir / "bundle.workflow.zip").write_bytes(b"PK")
+    (workflow_dir / "asset.png").write_bytes(b"asset")
+
+    copy_work_files_to_input(
+        workflow_dir,
+        input_dir,
+        skip_names=frozenset({"workflow.json", "bundle.workflow.zip"}),
+    )
+
+    assert (input_dir / "asset.png").is_file()
+    assert not (input_dir / "workflow.json").exists()
+    assert not (input_dir / "bundle.workflow.zip").exists()
+
+
+def test_job_layout_snapshots_cli_inputs_under_workflow(tmp_path: Path) -> None:
+    prompts_csv = tmp_path / "my-prompts.csv"
+    prompts_csv.write_text("prompt\nhello\n", encoding="utf-8")
+    workflow_json = tmp_path / "my-workflow.json"
+    workflow_json.write_text(json.dumps({"nodes": []}), encoding="utf-8")
+    zip_path = tmp_path / "my-bundle.zip"
+    with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("models/checkpoints/model.safetensors", b"model")
+
+    jobs_root = tmp_path / "jobs"
+    job_paths = create_job_paths(
+        jobs_root,
+        workflow_json_name=workflow_json.name,
+        workflow_zip_name=zip_path.name,
+    )
+    init_job_dirs(job_paths)
+
+    ingest_uploads(
+        workflow_json_path=workflow_json,
+        workflow_zip_path=zip_path,
+        job_paths=job_paths,
+        max_upload_mb=500,
+    )
+    skip_names = frozenset({job_paths.workflow_uploaded.name, job_paths.zip_uploaded.name})
+    copy_work_files_to_input(job_paths.workflow_dir, job_paths.input_dir, skip_names=skip_names)
+    shutil.copy2(prompts_csv, job_paths.input_dir / "input.csv")
+    shutil.copy2(prompts_csv, job_paths.workflow_dir / prompts_csv.name)
+
+    assert job_paths.workflow_uploaded.is_file()
+    assert job_paths.zip_uploaded.is_file()
+    assert (job_paths.workflow_dir / prompts_csv.name).is_file()
+    assert (job_paths.input_dir / "input.csv").is_file()
+    assert (job_paths.workflow_dir / "models" / "checkpoints" / "model.safetensors").is_file()
+    assert not (job_paths.root / "work").exists()
+    assert not (job_paths.input_dir / workflow_json.name).exists()
+    assert not (job_paths.input_dir / zip_path.name).exists()

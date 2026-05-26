@@ -73,7 +73,9 @@ repo/
 |--------|----------|
 | `input/` | `input.csv` — prompts used for the run |
 | `output/` | `output.csv` + one `img_XX.png` per row |
-| `work/` | Same three files as `workflow_01_text2img` |
+| `workflow/` | CLI inputs (original basenames: prompts CSV, workflow JSON, bundle zip), extracted `models/`, patched JSON, and Comfy row logs |
+
+Example tree names (`prompts.csv`, `bundle.workflow.zip`) match the bundled examples; custom CLI paths keep their basenames in `workflow/`.
 
 **Readme / doc files in bundles:** The runner never generates them. If a `bundle.workflow.zip` still contains `README.txt`, `README.md`, a `README/` folder, etc., those members are **skipped** on extract and are not copied into `input/`. To remove them from the archive entirely, rebuild the zip without those entries (or delete them before zipping).
 
@@ -203,7 +205,7 @@ docker-compose config
 bash comfyui_runner/scripts/docker_compose_run.sh python -c "import torch; print(torch.cuda.is_available())"
 ```
 
-Workflow **03** still reads `base_image` / `mask` files from `examples/workflow_03_imagestyling/assets/`. Keep the whole `examples/` tree mounted. Each run extracts checkpoints from the mounted zip into `jobs/<job_id>/work/models/`, so keep enough free disk for the zip plus extracted checkpoint files.
+Workflow **03** still reads `base_image` / `mask` files from `examples/workflow_03_imagestyling/assets/`. Keep the whole `examples/` tree mounted. Each run extracts checkpoints from the mounted zip into `jobs/<job_id>/workflow/models/`, so keep enough free disk for the zip plus extracted checkpoint files.
 
 **Run**
 
@@ -228,7 +230,7 @@ Workflow **03**: CSV column **`base_image`** lists filenames under **`assets/`**
 
 **Flags:** `-v`, `-q`, `--negative-column ""`. **Exit:** `0` / `1` / `2`.
 
-**Disk space:** Large bundles are **not** fully copied into each job by default: `work/submitted/bundle.zip` is a **symlink** to your `--workflow-zip` path (unzip still extracts checkpoints under `work/models/`, which needs free space). For a fully self-contained job folder, set **`COMFY_JOB_COPY_BUNDLE_ZIP=1`** (requires enough space to copy the whole zip).
+**Disk space:** Large bundles are **not** fully copied into each job by default: the zip under `workflow/` (same basename as `--workflow-zip`) is a **symlink** to your source path (unzip still extracts checkpoints under `workflow/models/`, which needs free space). For a fully self-contained job folder, set **`COMFY_JOB_COPY_BUNDLE_ZIP=1`** (requires enough space to copy the whole zip).
 
 **Package bundles:** `python comfyui_runner/scripts/package_workflow_bundles_volume.py --output-dir /path/to/out`
 

@@ -46,7 +46,11 @@ def test_packaged_bundle_ingest_unzips(tmp_path: Path, json_name: str, zip_name:
         assert "models/checkpoints/v1-5-pruned-emaonly-fp16.safetensors" in members
 
     jobs_root = tmp_path / "jobs"
-    job_paths = create_job_paths(jobs_root)
+    job_paths = create_job_paths(
+        jobs_root,
+        workflow_json_name=json_name,
+        workflow_zip_name=zip_name,
+    )
     init_job_dirs(job_paths)
 
     ingest_uploads(
@@ -55,7 +59,8 @@ def test_packaged_bundle_ingest_unzips(tmp_path: Path, json_name: str, zip_name:
         job_paths=job_paths,
         max_upload_mb=20 * 1024,
     )
-    copy_work_files_to_input(job_paths.work_dir, job_paths.input_dir)
+    skip_names = frozenset({job_paths.workflow_uploaded.name, job_paths.zip_uploaded.name})
+    copy_work_files_to_input(job_paths.workflow_dir, job_paths.input_dir, skip_names=skip_names)
 
     with job_paths.workflow_uploaded.open(encoding="utf-8") as f:
         data = json.load(f)
@@ -63,11 +68,11 @@ def test_packaged_bundle_ingest_unzips(tmp_path: Path, json_name: str, zip_name:
     assert "nodes" in data or "links" in data
     if "workflow_01" in json_name or "workflow_03" in json_name:
         assert (
-            job_paths.work_dir / "models" / "checkpoints" / "v1-5-pruned-emaonly-fp16.safetensors"
+            job_paths.workflow_dir / "models" / "checkpoints" / "v1-5-pruned-emaonly-fp16.safetensors"
         ).is_file()
     if "workflow_02" in json_name:
         assert (
-            job_paths.work_dir / "models" / "checkpoints" / "ace_step_1.5_turbo_aio.safetensors"
+            job_paths.workflow_dir / "models" / "checkpoints" / "ace_step_1.5_turbo_aio.safetensors"
         ).is_file()
 
     if "workflow_03" in json_name:

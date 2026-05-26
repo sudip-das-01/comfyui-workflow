@@ -42,7 +42,7 @@ def main() -> None:
         "-v",
         "--verbose",
         action="store_true",
-        help="Debug logging (Comfy row logs always under job work/comfy_subprocess_row_*.log)",
+        help="Debug logging (Comfy row logs always under job workflow/comfy_subprocess_row_*.log)",
     )
     parser.add_argument(
         "-q",

@@ -36,12 +36,15 @@ class JobStatus:
 
 @dataclass(frozen=True)
 class JobPaths:
-    """Layout under ``jobs/<job_id>/`` (submitted JSON + zip live in ``work/submitted/``)."""
+    """Layout under ``jobs/<job_id>/``.
+
+    ``workflow/`` holds CLI inputs (original basenames), extracted ``models/``, patched JSON, and row logs.
+    """
 
     root: Path
     input_dir: Path
     output_dir: Path
-    work_dir: Path
+    workflow_dir: Path
     meta_file: Path
     workflow_uploaded: Path
     zip_uploaded: Path
