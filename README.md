@@ -43,7 +43,37 @@ bash comfyui_runner/scripts/docker_compose_run.sh comfyui_runner/scripts/docker_
 | 02 | `examples/workflow_02_text2audio/` | `prompts.csv` | MP3 |
 | 03 | `examples/workflow_03_imagestyling/` | `prompts.csv` + `assets/img_01.jpg` … `img_03.jpg` | PNG |
 
-Each job writes under **`jobs/<job_id>/`**: **`output/`** (renders + `output.csv`), **`work/`** (extracted bundle, `submitted/` copies of your JSON + zip, patched workflow, logs), **`input/`**, **`meta.json`**.
+**Job folder structure (text2image)**
+
+Each run creates a folder under **`jobs/<job_id>/`**:
+
+```text
+repo/
+└── jobs/
+    └── <job_id>/
+        ├── meta.json
+        │
+        ├── input/
+        │   └── input.csv
+        │
+        ├── output/
+        │   ├── output.csv
+        │   ├── img_01.png
+        │   ├── img_02.png
+        │   ├── img_03.png
+        │   └── img_04.png
+        │
+        └── workflow/
+            ├── prompts.csv
+            ├── workflow.json
+            └── bundle.workflow.zip
+```
+
+| Folder | Contents |
+|--------|----------|
+| `input/` | `input.csv` — prompts used for the run |
+| `output/` | `output.csv` + one `img_XX.png` per row |
+| `work/` | Same three files as `workflow_01_text2img` |
 
 **Readme / doc files in bundles:** The runner never generates them. If a `bundle.workflow.zip` still contains `README.txt`, `README.md`, a `README/` folder, etc., those members are **skipped** on extract and are not copied into `input/`. To remove them from the archive entirely, rebuild the zip without those entries (or delete them before zipping).
 
