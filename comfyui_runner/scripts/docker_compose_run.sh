@@ -4,6 +4,7 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 image="${COMFY_RUNNER_IMAGE:-comfyui-workflow-runner:gpu}"
 
+source "${repo_root}/comfyui_runner/scripts/docker_compose_env.sh"
 cd "${repo_root}"
 
 if ! docker image inspect "${image}" >/dev/null 2>&1; then

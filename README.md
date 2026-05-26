@@ -235,3 +235,40 @@ Workflow **03**: CSV column **`base_image`** lists filenames under **`assets/`**
 **Package bundles:** `python comfyui_runner/scripts/package_workflow_bundles_volume.py --output-dir /path/to/out`
 
 **Tests:** `pytest tests/`
+
+## Reference host environment (Azure GPU VM)
+
+Versions below are from the VM where this repo was validated. New VMs do not need identical versions, but GPU Docker runs require a working NVIDIA driver, Docker, and **NVIDIA Container Toolkit** with the runtime configured.
+
+| Component | Version / value |
+|-----------|-----------------|
+| OS | Ubuntu 22.04.5 LTS |
+| Kernel | 6.8.0-1029-azure |
+| GPU | Tesla T4 |
+| NVIDIA driver | 535.230.02 |
+| Host CUDA (driver report) | 12.2 |
+| `libnvidia-ml.so.1` | `/lib/x86_64-linux-gnu/libnvidia-ml.so.1` |
+| NVIDIA Container Toolkit | 1.17.8-1 (`nvidia-container-cli` 1.17.8) |
+| Docker (daemon + client) | 24.0.9-1 (`moby-cli`, apt) |
+| Docker API | 1.43 |
+| containerd | 1.7.27-1 |
+| runc | 1.1.15-1 |
+| Docker Compose | v5.1.1 (`/snap/bin/docker-compose`, snap) |
+| Docker NVIDIA runtime | configured in `/etc/docker/daemon.json` |
+
+**One-time GPU Docker setup on a new VM**
+
+```bash
+sudo apt-get update
+sudo apt-get install -y docker.io nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl enable --now docker
+sudo usermod -aG docker "$USER"   # log out/in after this
+docker run --rm --gpus all nvidia/cuda:12.4.1-base-ubuntu22.04 nvidia-smi
+bash comfyui_runner/scripts/check_docker_gpu.sh
+```
+
+**Compose API mismatch:** if `docker-compose` (especially from snap) is newer than the Docker daemon, builds can fail with `client version 1.52 is too new. Maximum supported API version is 1.43`. The helper scripts source `comfyui_runner/scripts/docker_compose_env.sh`, which sets `DOCKER_API_VERSION` to the daemon’s API version automatically. Prefer apt/moby Docker over snap Docker on GPU VMs.
+
+**Docker image base (built by this repo):** `nvidia/cuda:12.4.1-cudnn-runtime-ubuntu22.04`
+
